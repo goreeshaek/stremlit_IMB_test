@@ -1,31 +1,39 @@
 """
 Streamlit version — self-contained Python reimplementation of the demo app.
 
+Uses Open-Meteo (open-meteo.com) — completely free, no API key required.
+
 Deployment:
   1. Push this repo to GitHub
   2. Go to share.streamlit.io → "New app" → select repo, branch main, file streamlit_app.py
-  3. In "Advanced settings → Secrets" add:
-       OPENWEATHER_API_KEY = "your_key_here"
+  3. No secrets needed — Open-Meteo requires no API key
 
 Local dev:
-  pip install streamlit requests python-dotenv
-  cp .env.example .env   # fill in the key
+  pip install streamlit requests
   streamlit run streamlit_app.py
 """
 from __future__ import annotations
 
-import os
 import random
 import time
 
 import requests
 import streamlit as st
 
-try:
-    from dotenv import load_dotenv
-    load_dotenv()
-except ImportError:
-    pass
+GEO_URL = "https://geocoding-api.open-meteo.com/v1/search"
+WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
+
+WMO_DESCRIPTIONS = {
+    0: "clear sky", 1: "mainly clear", 2: "partly cloudy", 3: "overcast",
+    45: "fog", 48: "icy fog",
+    51: "light drizzle", 53: "moderate drizzle", 55: "dense drizzle",
+    61: "slight rain", 63: "moderate rain", 65: "heavy rain",
+    71: "slight snow", 73: "moderate snow", 75: "heavy snow",
+    77: "snow grains",
+    80: "slight showers", 81: "moderate showers", 82: "violent showers",
+    85: "slight snow showers", 86: "heavy snow showers",
+    95: "thunderstorm", 96: "thunderstorm with hail", 99: "thunderstorm with heavy hail",
+}
 
 # ── Page config ────────────────────────────────────────────────────────────────
 st.set_page_config(page_title="Deploy Demo", page_icon="🎲", layout="centered")
@@ -52,7 +60,6 @@ with col_btn:
 if roll_clicked:
     placeholder = st.empty()
 
-    # Animate by cycling random faces
     for _ in range(10):
         d1 = random.randint(1, 6)
         d2 = random.randint(1, 6)
@@ -63,7 +70,6 @@ if roll_clicked:
         )
         time.sleep(0.08)
 
-    # Final result
     d1 = random.randint(1, 6)
     d2 = random.randint(1, 6)
     st.session_state.dice = (d1, d2)
@@ -86,47 +92,49 @@ if st.session_state.dice:
 st.markdown("---")
 st.subheader("🌡️ City Weather")
 
-OWM_BASE = "https://api.openweathermap.org/data/2.5/weather"
-
-
-def get_api_key() -> str:
-    # Streamlit Cloud stores secrets here; local dev falls back to env
-    try:
-        return st.secrets["OPENWEATHER_API_KEY"]
-    except (KeyError, FileNotFoundError):
-        return os.environ.get("OPENWEATHER_API_KEY", "")
-
 
 def fetch_weather(city: str) -> dict | None:
-    api_key = get_api_key()
-    if not api_key:
-        st.error("No API key found. Set OPENWEATHER_API_KEY in secrets or .env.")
-        return None
     try:
-        resp = requests.get(
-            OWM_BASE,
-            params={"q": city, "appid": api_key, "units": "metric"},
+        geo = requests.get(
+            GEO_URL,
+            params={"name": city, "count": 1, "language": "en", "format": "json"},
             timeout=8,
-        )
-        if resp.status_code == 404:
-            st.error(f'City "{city}" not found.')
-            return None
-        if resp.status_code == 401:
-            st.error("Invalid API key.")
-            return None
-        resp.raise_for_status()
-        raw = resp.json()
-        return {
-            "city": raw["name"],
-            "country": raw["sys"]["country"],
-            "temp_c": raw["main"]["temp"],
-            "feels_like_c": raw["main"]["feels_like"],
-            "humidity": raw["main"]["humidity"],
-            "description": raw["weather"][0]["description"],
-        }
+        ).json()
     except requests.RequestException as exc:
-        st.error(f"Network error: {exc}")
+        st.error(f"Geocoding error: {exc}")
         return None
+
+    results = geo.get("results") or []
+    if not results:
+        st.error(f'City "{city}" not found.')
+        return None
+
+    loc = results[0]
+    try:
+        wx = requests.get(
+            WEATHER_URL,
+            params={
+                "latitude": loc["latitude"],
+                "longitude": loc["longitude"],
+                "current": "temperature_2m,relative_humidity_2m,apparent_temperature,weather_code",
+                "timezone": "auto",
+            },
+            timeout=8,
+        ).json()
+    except requests.RequestException as exc:
+        st.error(f"Weather fetch error: {exc}")
+        return None
+
+    cur = wx["current"]
+    code = cur.get("weather_code", 0)
+    return {
+        "city": loc["name"],
+        "country": loc.get("country", ""),
+        "temp_c": cur["temperature_2m"],
+        "feels_like_c": cur["apparent_temperature"],
+        "humidity": cur["relative_humidity_2m"],
+        "description": WMO_DESCRIPTIONS.get(code, f"weather code {code}"),
+    }
 
 
 with st.form("weather_form"):
