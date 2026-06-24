@@ -97,42 +97,78 @@ h1 {
 /* ── Dice ──────────────────────────────────────────────────── */
 .dice-area {
   display: flex;
-  gap: 1.5rem;
+  gap: 2rem;
   justify-content: center;
-  padding: 0.5rem 0;
+  padding: 1rem 0;
 }
 
-.die {
+/* 3-D scene */
+.die-scene {
   width: 88px;
   height: 88px;
-  filter: drop-shadow(0 4px 14px var(--die-shadow));
+  perspective: 320px;
+  perspective-origin: 50% 40%;
 }
 
-.die-face {
-  fill: var(--die-bg);
-  stroke: #d1d5db;
-  stroke-width: 1.5;
+.die-cube {
+  width: 88px;
+  height: 88px;
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.45s cubic-bezier(0.22, 0.61, 0.36, 1);
+  filter: drop-shadow(0 8px 18px rgba(91, 108, 249, 0.3));
 }
 
-.die-pip {
-  fill: var(--die-pip);
+/* Six faces — each rotated to its wall then pushed out by half the die size */
+.cube-face {
+  position: absolute;
+  width: 88px;
+  height: 88px;
+  background: #ffffff;
+  border: 1.5px solid #c8ccd8;
+  border-radius: 14px;
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.06);
+  backface-visibility: visible;
 }
 
-/* Rolling animation */
-@keyframes roll {
-  0%   { transform: rotate(0deg) scale(1); }
-  15%  { transform: rotate(90deg) scale(1.08); }
-  30%  { transform: rotate(180deg) scale(1); }
-  45%  { transform: rotate(270deg) scale(1.08); }
-  60%  { transform: rotate(360deg) scale(1); }
-  75%  { transform: rotate(450deg) scale(1.05); }
-  90%  { transform: rotate(520deg) scale(1); }
-  100% { transform: rotate(540deg) scale(1); }
+.cube-face-1 { transform: rotateY(0deg)    translateZ(44px); }
+.cube-face-6 { transform: rotateY(180deg)  translateZ(44px); }
+.cube-face-2 { transform: rotateY(90deg)   translateZ(44px); }
+.cube-face-5 { transform: rotateY(-90deg)  translateZ(44px); }
+.cube-face-3 { transform: rotateX(90deg)   translateZ(44px); }
+.cube-face-4 { transform: rotateX(-90deg)  translateZ(44px); }
+
+/* Pip grid — 3×3 cells, pips placed by inline gridRow/gridColumn */
+.cube-face-inner {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  padding: 11px;
 }
 
-.die.rolling {
-  animation: roll 1.5s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
-  transform-origin: center center;
+.pip {
+  width: 58%;
+  height: 58%;
+  border-radius: 50%;
+  background: #1a1d27;
+  align-self: center;
+  justify-self: center;
+}
+
+/* 3-D tumble animation */
+@keyframes die-roll {
+  0%   { transform: rotateX(0deg)   rotateY(0deg)   rotateZ(0deg); }
+  20%  { transform: rotateX(240deg) rotateY(120deg) rotateZ(60deg); }
+  40%  { transform: rotateX(420deg) rotateY(300deg) rotateZ(150deg); }
+  60%  { transform: rotateX(600deg) rotateY(200deg) rotateZ(240deg); }
+  80%  { transform: rotateX(760deg) rotateY(440deg) rotateZ(310deg); }
+  100% { transform: rotateX(900deg) rotateY(630deg) rotateZ(360deg); }
+}
+
+.die-rolling {
+  animation: die-roll 1.6s cubic-bezier(0.4, 0.0, 0.6, 1.0) forwards;
+  transition: none;
 }
 
 .dice-result {

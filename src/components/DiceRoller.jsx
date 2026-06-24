@@ -1,26 +1,50 @@
 import { useState, useCallback } from 'react'
 
-const PIPS = {
-  1: [[50, 50]],
-  2: [[25, 28], [75, 72]],
-  3: [[25, 25], [50, 50], [75, 75]],
-  4: [[25, 25], [75, 25], [25, 75], [75, 75]],
-  5: [[25, 25], [75, 25], [50, 50], [25, 75], [75, 75]],
-  6: [[25, 22], [75, 22], [25, 50], [75, 50], [25, 78], [75, 78]],
+const SIZE = 88
+const HALF = SIZE / 2
+
+// Cube rotation to bring each face number toward the viewer
+const FACE_TRANSFORMS = {
+  1: 'rotateX(0deg) rotateY(0deg)',
+  2: 'rotateY(-90deg)',
+  3: 'rotateX(-90deg)',
+  4: 'rotateX(90deg)',
+  5: 'rotateY(90deg)',
+  6: 'rotateY(180deg)',
+}
+
+// [gridRow, gridColumn] in a 3×3 grid (1-indexed)
+const PIP_POSITIONS = {
+  1: [[2, 2]],
+  2: [[1, 3], [3, 1]],
+  3: [[1, 3], [2, 2], [3, 1]],
+  4: [[1, 1], [1, 3], [3, 1], [3, 3]],
+  5: [[1, 1], [1, 3], [2, 2], [3, 1], [3, 3]],
+  6: [[1, 1], [1, 3], [2, 1], [2, 3], [3, 1], [3, 3]],
+}
+
+function CubeFace({ faceNumber }) {
+  return (
+    <div className={`cube-face cube-face-${faceNumber}`}>
+      <div className="cube-face-inner">
+        {PIP_POSITIONS[faceNumber].map(([row, col], i) => (
+          <span key={i} className="pip" style={{ gridRow: row, gridColumn: col }} />
+        ))}
+      </div>
+    </div>
+  )
 }
 
 function Die({ value, rolling }) {
   return (
-    <svg
-      viewBox="0 0 100 100"
-      className={`die ${rolling ? 'rolling' : ''}`}
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <rect x="5" y="5" width="90" height="90" rx="18" ry="18" className="die-face" />
-      {PIPS[value].map(([cx, cy], i) => (
-        <circle key={i} cx={cx} cy={cy} r="7.5" className="die-pip" />
-      ))}
-    </svg>
+    <div className="die-scene">
+      <div
+        className={`die-cube${rolling ? ' die-rolling' : ''}`}
+        style={rolling ? undefined : { transform: FACE_TRANSFORMS[value] }}
+      >
+        {[1, 2, 3, 4, 5, 6].map(n => <CubeFace key={n} faceNumber={n} />)}
+      </div>
+    </div>
   )
 }
 
@@ -33,15 +57,11 @@ export default function DiceRoller() {
     if (rolling) return
     setRolling(true)
     setTimeout(() => {
-      const d1 = Math.ceil(Math.random() * 6)
-      const d2 = Math.ceil(Math.random() * 6)
-      setDice([d1, d2])
+      setDice([Math.ceil(Math.random() * 6), Math.ceil(Math.random() * 6)])
       setRolling(false)
       setHasRolled(true)
-    }, 1500)
+    }, 1600)
   }, [rolling])
-
-  const sum = dice[0] + dice[1]
 
   return (
     <section className="panel">
@@ -54,7 +74,7 @@ export default function DiceRoller() {
         <div className="dice-result">
           <span className="die-label">Die 1: <strong>{dice[0]}</strong></span>
           <span className="die-label">Die 2: <strong>{dice[1]}</strong></span>
-          <span className="die-sum">Sum: <strong>{sum}</strong></span>
+          <span className="die-sum">Sum: <strong>{dice[0] + dice[1]}</strong></span>
         </div>
       )}
       <button onClick={roll} disabled={rolling} className="btn">
